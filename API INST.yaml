@@ -1,0 +1,216 @@
+openapi: 3.0.3
+info:
+  title: Instagram Parser API
+  description: API для парсинга подписчиков Instagram
+  version: 2.0
+  contact:
+    name: Development Team
+    email: dev@example.com
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+
+paths:
+  /parse:
+    post:
+      summary: Запуск парсинга подписчиков
+      description: Запускает фоновую задачу по сбору подписчиков указанного профиля Instagram
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseRequest'
+            examples:
+              basic:
+                value:
+                  url: "https://www.instagram.com/username/"
+                  job_name: "monitoring_task_1"
+      responses:
+        '200':
+          description: Задача успешно создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatus'
+        '400':
+          description: Неверный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /status/{job_id}:
+    get:
+      summary: Получить статус задачи
+      description: Возвращает текущий статус и прогресс выполнения задачи
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: UUID задачи
+      responses:
+        '200':
+          description: Статус задачи
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatus'
+        '404':
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /result/{job_id}:
+    get:
+      summary: Получить результаты парсинга
+      description: Возвращает результаты выполнения задачи парсинга
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: UUID задачи
+      responses:
+        '200':
+          description: Результаты парсинга
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ParseResult'
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        enum: [running]
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        enum: [failed]
+                      error:
+                        type: string
+        '404':
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /health:
+    get:
+      summary: Проверка здоровья сервиса
+      description: Возвращает статус доступности API
+      responses:
+        '200':
+          description: Сервис работает
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "healthy"
+                  timestamp:
+                    type: string
+                    format: date-time
+
+components:
+  schemas:
+    ParseRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+          description: URL профиля Instagram для парсинга
+          example: "https://www.instagram.com/username/"
+        job_name:
+          type: string
+          description: Опциональное имя задачи для идентификации
+          example: "daily_monitoring"
+
+    JobStatus:
+      type: object
+      properties:
+        job_id:
+          type: string
+          format: uuid
+          description: Уникальный идентификатор задачи
+        status:
+          type: string
+          enum: [queued, running, completed, failed]
+          description: Текущий статус задачи
+        progress:
+          type: string
+          description: Текстовое описание прогресса
+          example: "Запуск браузера..."
+        started_at:
+          type: string
+          format: date-time
+          description: Время начала выполнения
+        completed_at:
+          type: string
+          format: date-time
+          description: Время завершения выполнения
+
+    ParseResult:
+      type: object
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [completed, failed]
+        username:
+          type: string
+          description: Имя пользователя Instagram
+        current_followers:
+          type: integer
+          description: Текущее количество подписчиков
+        new_followers:
+          type: array
+          items:
+            type: string
+          description: Список новых подписчиков
+        lost_followers:
+          type: array
+          items:
+            type: string
+          description: Список отписавшихся подписчиков
+        new_count:
+          type: integer
+          description: Количество новых подписчиков
+        lost_count:
+          type: integer
+          description: Количество отписавшихся подписчиков
+        timestamp:
+          type: string
+          format: date-time
+          description: Время завершения парсинга
+        followers_list:
+          type: array
+          items:
+            type: string
+          description: Полный список подписчиков (опционально)
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Описание ошибки
+        detail:
+          type: string
+          description: Детальная информация об ошибке
